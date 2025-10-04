@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MangaVerse</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-white text-gray-800 dark:bg-gray-900 dark:text-white">
+  <header class="p-4 shadow bg-white dark:bg-gray-800 flex justify-between items-center">
+    <h1 class="text-2xl font-bold">MangaVerse</h1>
+    <div class="flex items-center gap-4">
+      <nav class="flex gap-4">
+        <a href="#library" class="hover:text-indigo-500">Library</a>
+        <a href="#mangaMaker" class="hover:text-indigo-500">Manga Maker</a>
+      </nav>
+      <input id="searchInput" type="text" placeholder="Search manga..." class="px-3 py-1 rounded bg-gray-100 dark:bg-gray-700" />
+      <button id="darkToggle" class="px-3 py-1 rounded bg-indigo-600 text-white">Dark Mode</button>
+    </div>
+  </header>
+
+  <main id="library" class="p-6 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+    <!-- library cards will be rendered here -->
+  </main>
+
+  <section id="mangaMaker" class="p-6 bg-gray-50 dark:bg-gray-800 mt-8">
+    <h2 class="text-2xl font-bold mb-4">Manga Maker</h2>
+    <form id="mangaForm" class="space-y-4">
+      <input id="mangaTitle" type="text" placeholder="Manga Title" class="w-full px-3 py-2 rounded bg-white dark:bg-gray-700" required />
+      <input id="coverUrl" type="url" placeholder="Cover Image URL (optional)" class="w-full px-3 py-2 rounded bg-white dark:bg-gray-700" />
+      <input id="chapterTitle" type="text" placeholder="Chapter Title" class="w-full px-3 py-2 rounded bg-white dark:bg-gray-700" required />
+      <textarea id="chapterContentInput" placeholder="Chapter Content" class="w-full px-3 py-2 rounded bg-white dark:bg-gray-700" rows="6" required></textarea>
+      <div class="flex gap-2">
+        <button type="submit" class="px-4 py-2 bg-indigo-600 text-white rounded">Add Manga</button>
+        <button type="button" id="clearLibrary" class="px-4 py-2 bg-red-500 text-white rounded">Clear User Library</button>
+      </div>
+    </form>
+    <p class="mt-3 text-sm text-gray-600 dark:text-gray-300">Tip: Leave Cover Image URL empty to use a placeholder image.</p>
+  </section>
+
+  <!-- Reader Modal -->
+  <div id="readerModal" class="fixed inset-0 bg-black bg-opacity-80 flex justify-center items-center hidden">
+    <div class="bg-white dark:bg-gray-800 p-6 rounded w-full max-w-2xl relative">
+      <button id="closeReader" class="absolute top-2 right-2 text-red-600">X</button>
+      <h3 id="readerTitle" class="text-xl font-bold mb-4"></h3>
+      <div id="chapterContent" class="space-y-4"></div>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', ()=> {
+      const library = document.getElementById('library');
+      const form = document.getElementById('mangaForm');
+      const darkToggle = document.getElementById('darkToggle');
+      const readerModal = document.getElementById('readerModal');
+
+      // built-in sample mangas
+      const builtIn = [
+        { id:'kai', title:'Kai: The Elemental', cover:'https://via.placeholder.com/150x210.png?text=Kai+Elemental', chapters:[{title:'Chapter 1: Awakening', content:'<p>Kai awakens with elemental powers...</p>'}]},
+        { id:'shadow', title:'Rise of the Shadow Blades', cover:'https://via.placeholder.com/150x210.png?text=Shadow+Blades', chapters:[{title:'Chapter 1: The Silent Oath', content:'<p>In the hidden alleys of the capital city...</p>'}]}
+      ];
+
+      // load user mangas from localStorage
+      let userMangas = JSON.parse(localStorage.getItem('mangaverse_user') || '[]');
+      function saveUser() { localStorage.setItem('mangaverse_user', JSON.stringify(userMangas)); }
+
+      function placeholderImage(img){ img.onerror=null; img.src='https://via.placeholder.com/150x210.png?text=No+Image'; }
+
+      function createCard(obj, isUser=false){
+        const card = document.createElement('div');
+        card.className = 'bg-gray-100 dark:bg-gray-800 rounded shadow p-4 flex flex-col';
+
+        const img = document.createElement('img');
+        img.className='rounded mb-2 w-full object-cover';
+        img.style.height='210px';
+        img.src = obj.cover || 'https://via.placeholder.com/150x210.png?text=No+Image';
+        img.alt = obj.title + ' Cover';
+        img.onerror = ()=>placeholderImage(img);
+
+        const h2 = document.createElement('h2');
+        h2.className='text-lg font-semibold';
+        h2.innerText = obj.title;
+
+        const btnWrap = document.createElement('div');
+        btnWrap.className='mt-3 flex gap-2';
+
+        const readBtn = document.createElement('button');
+        readBtn.className='px-3 py-1 bg-indigo-600 text-white rounded';
+        readBtn.innerText = 'Read';
+        readBtn.addEventListener('click', ()=> openReader(obj.title, obj.chapters[0].title, obj.chapters[0].content));
+        btnWrap.appendChild(readBtn);
+
+        if(isUser){
+          const delBtn = document.createElement('button');
+          delBtn.className='px-3 py-1 bg-red-500 text-white rounded';
+          delBtn.innerText='Delete';
+          delBtn.addEventListener('click', ()=>{
+            if(confirm('Delete "'+obj.title+'"?')){
+              card.remove();
+              userMangas = userMangas.filter(m=>m.id !== obj.id);
+              saveUser();
+            }
+          });
+          btnWrap.appendChild(delBtn);
+        }
+
+        card.appendChild(img);
+        card.appendChild(h2);
+        card.appendChild(btnWrap);
+        library.appendChild(card);
+      }
+
+      function renderAll(){
+        library.innerHTML='';
+        builtIn.forEach(b=>createCard(b,false));
+        userMangas.forEach(u=>createCard(u,true));
+      }
+
+      renderAll();
+
+      form.addEventListener('submit',(e)=>{
+        e.preventDefault();
+        const title = document.getElementById('mangaTitle').value.trim();
+        const cover = document.getElementById('coverUrl').value.trim();
+        const chapterTitle = document.getElementById('chapterTitle').value.trim();
+        const content = document.getElementById('chapterContentInput').value.trim();
+        const id = 'user_'+Date.now();
+        const obj = {id,title,cover,chapters:[{title:chapterTitle,content:'<p>'+content.replace(/\n/g,'</p><p>')+'</p>'}]};
+        userMangas.push(obj); saveUser();
+        createCard(obj,true);
+        form.reset();
+        window.location.hash='library';
+      });
+
+      darkToggle.addEventListener('click', ()=> document.documentElement.classList.toggle('dark'));
+      document.getElementById('closeReader').addEventListener('click', ()=> readerModal.classList.add('hidden'));
+      readerModal.addEventListener('click',(e)=>{ if(e.target===readerModal) readerModal.classList.add('hidden'); });
+
+      document.getElementById('clearLibrary').addEventListener('click', ()=>{
+        if(confirm('Clear your created mangas?')){ userMangas=[]; saveUser(); renderAll(); }
+      });
+
+      // expose openReader so other code can call it if needed
+      window.openReader = function(title, chapter, content){
+        document.getElementById('readerTitle').innerText = title + ' - ' + chapter;
+        document.getElementById('chapterContent').innerHTML = content;
+        readerModal.classList.remove('hidden');
+      }
+
+    }); // DOMContentLoaded
+  </script>
+</body>
+</html>
